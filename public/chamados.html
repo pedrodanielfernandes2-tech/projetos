@@ -1585,7 +1585,7 @@ function PropostaComercialPage({ focoChamadoId, onFocoConsumido }) {
         horas: Number(e.horas) || 0, valor_hora: Number(e.valor_hora) || 0, parcelas: Number(e.parcelas) || 1,
         dias_primeira: Number(e.dias_primeira) || 15, dias_intervalo: Number(e.dias_intervalo) || 30,
         aprovado_ate: dataInput(e.aprovado_ate), inicio_previsto: dataInput(e.inicio_previsto),
-        texto_extra: e.texto_extra || "", def_versao: e.def_versao || "01", def_link: e.def_link || "", status: e.status || "rascunho",
+        texto_extra: e.texto_extra || "", desconto_pct: Number(e.desconto_pct) || 0, def_versao: e.def_versao || "01", def_link: e.def_link || "", status: e.status || "rascunho",
       }) });
       if (!silencioso) { setAviso("Proposta salva."); setTimeout(() => setAviso(""), 2500); }
       carregar();
@@ -1598,8 +1598,8 @@ function PropostaComercialPage({ focoChamadoId, onFocoConsumido }) {
     setErro("");
     try {
       const novo = await (await pFetch(`/${editando.id}/atualizar-do-chamado`, { method: "POST" })).json();
-      setEditando((e) => ({ ...e, horas: novo.horas, valor_hora: novo.valor_hora }));
-      setAviso("Horas e valor/hora atualizados a partir do chamado (Total Geral).");
+      setEditando((e) => ({ ...e, horas: novo.horas, valor_hora: novo.valor_hora, desconto_pct: novo.desconto_pct }));
+      setAviso("Horas, valor/hora e desconto atualizados a partir do chamado.");
       setTimeout(() => setAviso(""), 3500);
       carregar();
     } catch (err) { setErro(err.message); }
@@ -1647,6 +1647,9 @@ function PropostaComercialPage({ focoChamadoId, onFocoConsumido }) {
   if (editando) {
     const e = editando;
     const total = totalProp(e);
+    const pctD = Math.min(Math.max(Number(e.desconto_pct) || 0, 0), 100);
+    const descVal = pctD > 0 ? Math.round(total * pctD) / 100 : 0;
+    const descProp = { pct: pctD, desconto: descVal, final: Math.round((total - descVal) * 100) / 100 };
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -1668,9 +1671,14 @@ function PropostaComercialPage({ focoChamadoId, onFocoConsumido }) {
           <div><label className={rot}>Horas (pacote) — vem do Total Geral (h) do chamado</label><input type="number" step="0.5" className={inp} value={e.horas ?? ""} onChange={(ev) => campo("horas", ev.target.value)} /></div>
           <div><label className={rot}>Valor/hora (R$)</label><input type="number" step="0.01" className={inp} value={e.valor_hora ?? ""} onChange={(ev) => campo("valor_hora", ev.target.value)} /></div>
           <div className="md:col-span-2 text-sm text-slate-600 bg-slate-50 rounded-lg px-4 py-3 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={atualizarDoChamado} className="text-xs text-slate-700 bg-white border border-slate-200 rounded px-2.5 py-1 mr-2">↻ Atualizar horas e valor do chamado</button>
+            <button type="button" onClick={atualizarDoChamado} className="text-xs text-slate-700 bg-white border border-slate-200 rounded px-2.5 py-1 mr-2">↻ Atualizar horas, valor e desconto do chamado</button>
             Valor total do pacote: <b>{fmtMoeda2(total)}</b> <span className="text-slate-400">({e.horas || 0}h × {fmtMoeda2(e.valor_hora)})</span>
+            {descProp.desconto > 0 && (
+              <span> · Desconto {String(descProp.pct).replace(".", ",")}%: <b>- {fmtMoeda2(descProp.desconto)}</b> · Valor final: <b>{fmtMoeda2(descProp.final)}</b></span>
+            )}
           </div>
+          <div><label className={rot}>Desconto negociado (%) — deixe 0 para não citar desconto</label><input type="number" min="0" max="100" step="0.01" className={inp} value={e.desconto_pct ?? 0} onChange={(ev) => campo("desconto_pct", ev.target.value)} /></div>
+          <div></div>
           <div><label className={rot}>Nº de parcelas (sem juros)</label><input type="number" min="1" className={inp} value={e.parcelas ?? 1} onChange={(ev) => campo("parcelas", ev.target.value)} /></div>
           <div className="grid grid-cols-2 gap-3">
             <div><label className={rot}>1ª parcela (dias)</label><input type="number" className={inp} value={e.dias_primeira ?? 15} onChange={(ev) => campo("dias_primeira", ev.target.value)} /></div>

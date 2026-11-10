@@ -21,7 +21,8 @@ function gerarPdf(d) {
 
     const horas = Number(d.horas) || 0;
     const valorHora = Number(d.valor_hora) || 0;
-    const total = Math.round(horas * valorHora * 100) / 100;
+    const val = T.calcularValores(d);
+    const total = val.total;
     const extHora = T.valorPorExtenso(valorHora);
     const extTotal = T.valorPorExtenso(total);
     const prazo = T.textoPrazo(d);
@@ -132,6 +133,15 @@ function gerarPdf(d) {
       [`Nossos custos são calculados de acordo com o nível e função dos profissionais envolvidos no projeto, assim sendo, estimamos o valor total do pacote de ${horasTxt} horas deste projeto em `, false],
       [`R$ ${T.moedaBR(total)}`, true], [` (${extTotal.completo}).`, false],
     ]);
+
+    if (val.pct > 0 && val.desconto > 0) {
+      paragrafoMisto([
+        ['Em prol da parceria entre as empresas, a Visual Mix concederá de forma exclusiva para esse projeto, um ', false],
+        [`desconto de ${T.pctTexto(val.pct)}% (R$ ${T.moedaBR(val.desconto)})`, true],
+        [' sobre o valor total, ficando o mesmo definido em ', false],
+        [`R$ ${T.moedaBR(val.final)}`, true], [` (${T.valorPorExtenso(val.final).completo}).`, false],
+      ]);
+    }
 
     titulo2('6  – Forma de pagamento');
     paragrafo(T.textoPagamento(d.parcelas, d.dias_primeira, d.dias_intervalo), { size: 9.5 });

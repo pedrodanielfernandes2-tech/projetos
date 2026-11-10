@@ -30,7 +30,8 @@ async function gerarDocx(d) {
 
   const horas = Number(d.horas) || 0;
   const valorHora = Number(d.valor_hora) || 0;
-  const total = Math.round(horas * valorHora * 100) / 100;
+  const val = T.calcularValores(d);
+  const total = val.total;
   const extHora = T.valorPorExtenso(valorHora);
   const extTotal = T.valorPorExtenso(total);
   const prazo = T.textoPrazo(d);
@@ -67,6 +68,24 @@ async function gerarDocx(d) {
     const novoCorpo8 = soTexto(corpo8, 'A presente proposta é válida por 15 dias a contar da data de sua emissão. Estamos à disposição para quaisquer esclarecimentos adicionais.');
     doc = doc.replace(titulo7, novoTitulo7).replace(corpo7, novoCorpo7 + semIds(espaco) + titulo8 + semIds(espaco))
              .replace(corpo8, novoCorpo8);
+  }
+
+  // ---- desconto negociado: paragrafo extra logo apos o do valor total do pacote
+  if (val.pct > 0 && val.desconto > 0) {
+    const custos = achar(doc, 'Nossos custos são calculados');
+    if (!custos) throw new Error('modelo de proposta mudou: paragrafo de custos nao encontrado');
+    const pPr = (/<w:pPr>[\s\S]*?<\/w:pPr>/.exec(custos) || [''])[0];
+    const rPr = (b) => `<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${b ? '<w:b/><w:bCs/>' : ''}<w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="pt-BR"/></w:rPr>`;
+    const run = (t, b) => `<w:r>${rPr(b)}<w:t xml:space="preserve">${esc(t)}</w:t></w:r>`;
+    const extFinal = T.valorPorExtenso(val.final);
+    const par = `<w:p>${pPr}`
+      + run('Em prol da parceria entre as empresas, a Visual Mix concederá de forma exclusiva para esse projeto, um ', false)
+      + run(`desconto de ${T.pctTexto(val.pct)}% (R$ ${T.moedaBR(val.desconto)})`, true)
+      + run(' sobre o valor total, ficando o mesmo definido em ', false)
+      + run(`R$ ${T.moedaBR(val.final)}`, true)
+      + run(` (${extFinal.completo}).`, false)
+      + '</w:p>';
+    doc = doc.replace(custos, custos + par);
   }
 
   // ---- cabecalho / capa

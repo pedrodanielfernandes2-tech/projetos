@@ -100,4 +100,14 @@ function versaoDef(v) {
 function nomeDef(numero, versao) { return `DEF001c${numero}v${versaoDef(versao)}.pdf`; }
 function linkValido(l) { return /^https?:\/\//i.test(String(l || '').trim()) ? String(l).trim() : ''; }
 
-module.exports = { versaoDef, nomeDef, linkValido, valorPorExtenso, inteiroPorExtenso, moedaBR, dataBR, partesData, textoPagamento, textoPrazo, MESES };
+// Valores da proposta: total do pacote (horas x valor/hora), desconto negociado e valor final.
+function calcularValores(d) {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const total = r2((Number(d.horas) || 0) * (Number(d.valor_hora) || 0));
+  const pct = Math.min(Math.max(Number(d.desconto_pct) || 0, 0), 100);
+  const desconto = pct > 0 ? r2(total * pct / 100) : 0;
+  return { total, pct, desconto, final: r2(total - desconto) };
+}
+function pctTexto(p) { return String(Number(p)).replace('.', ','); }
+
+module.exports = { calcularValores, pctTexto, versaoDef, nomeDef, linkValido, valorPorExtenso, inteiroPorExtenso, moedaBR, dataBR, partesData, textoPagamento, textoPrazo, MESES };

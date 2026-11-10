@@ -443,11 +443,13 @@ async function init() {
       texto_extra TEXT DEFAULT '',
       def_versao TEXT DEFAULT '01',
       def_link TEXT DEFAULT '',
+      desconto_pct NUMERIC DEFAULT 0,
       status TEXT DEFAULT 'rascunho',
       criado_em TIMESTAMP DEFAULT NOW(),
       atualizado_em TIMESTAMP DEFAULT NOW()
     );
   `);
+  await pool.query("ALTER TABLE chamados_propostas ADD COLUMN IF NOT EXISTS desconto_pct NUMERIC DEFAULT 0");
   await pool.query("ALTER TABLE chamados_propostas ADD COLUMN IF NOT EXISTS def_versao TEXT DEFAULT '01'");
   await pool.query("ALTER TABLE chamados_propostas ADD COLUMN IF NOT EXISTS def_link TEXT DEFAULT ''");
   // Remove a restricao de numero unico: os dados reais migrados de 34 planilhas
