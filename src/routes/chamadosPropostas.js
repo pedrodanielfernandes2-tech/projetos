@@ -25,7 +25,8 @@ router.post('/login', requireChamadosAuth, (req, res) => {
 });
 
 const SELECT_LISTA = `
-  SELECT p.*, ch.status AS chamado_status, ch.proposta_status AS chamado_proposta_status
+  SELECT p.*, ch.status AS chamado_status, ch.proposta_status AS chamado_proposta_status,
+    ch.pct_negociado AS chamado_pct_negociado, ch.modo_precificacao AS chamado_modo
   FROM chamados_propostas p
   LEFT JOIN chamados ch ON ch.id = p.chamado_id`;
 
@@ -49,7 +50,9 @@ router.post('/', gate, async (req, res) => {
   const chamadoId = Number(req.body.chamado_id);
   if (!chamadoId) return res.status(400).json({ error: 'chamado_id obrigatorio' });
   try {
-    res.status(201).json(await criarRascunhoProposta(chamadoId));
+    const p = await criarRascunhoProposta(chamadoId);
+    const { rows } = await pool.query(`${SELECT_LISTA} WHERE p.id = $1`, [p.id]);
+    res.status(201).json(rows[0] || p);
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
