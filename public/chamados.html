@@ -3113,7 +3113,16 @@ function ChamadosDashboard() {
       };
 
       // 1) parte principal da Visao Geral (retrato)
-      const canvas = await html2canvas(elemento, { scale: 2, backgroundColor: "#f8fafc", useCORS: true });
+      const canvas = await html2canvas(elemento, {
+        scale: 2, backgroundColor: "#f8fafc", useCORS: true,
+        // html2canvas corta o texto de elementos com overflow:hidden + line-height justo (classe truncate / leading-tight)
+        onclone: (docClone) => {
+          const e = docClone.getElementById("visao-geral-export-area");
+          if (!e) return;
+          e.querySelectorAll(".truncate").forEach((x) => { x.style.overflow = "visible"; x.style.textOverflow = "clip"; x.style.lineHeight = "1.45"; x.style.paddingBottom = "2px"; });
+          e.querySelectorAll(".leading-tight").forEach((x) => { x.style.lineHeight = "1.4"; });
+        },
+      });
       const esc = canvas.width / elemento.offsetWidth;
       const topoEl = elemento.getBoundingClientRect().top;
       const blocos = [];
