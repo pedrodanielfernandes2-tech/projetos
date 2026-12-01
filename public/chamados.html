@@ -1775,7 +1775,7 @@ function PropostaComercialPage({ focoChamadoId, onFocoConsumido }) {
   );
 }
 
-function AprovadasPorMesPage({ chamados, onEditar }) {
+function AprovadasPorMesPage({ chamados, onEditar, embed }) {
   const [busca, setBusca] = useState("");
   const [mesSelecionado, setMesSelecionado] = useState(null);
 
@@ -1897,6 +1897,8 @@ function AprovadasPorMesPage({ chamados, onEditar }) {
 
   return (
     <div className="space-y-4">
+      {!embed && (
+        <>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard label="Propostas Aprovadas" value={aprovadas.length} sub="Todos os períodos" accent="#0F172A" />
         <KpiCard label="Valor Total Aprovado" value={fmtMoeda(valorTotal)} sub="Todos os períodos" accent="#0F8A6B" />
@@ -1918,9 +1920,15 @@ function AprovadasPorMesPage({ chamados, onEditar }) {
         </ResponsiveContainer>
       </div>
 
+        </>
+      )}
+      {embed && (
+        <h2 className="text-base font-semibold text-slate-800 pt-2">📊 Fechamento do mês — dados para a diretoria</h2>
+      )}
+
       {/* Controle Anual de Vendas */}
       {controleAnual.anos.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-lg p-5 overflow-x-auto">
+        <div id={embed ? "pdf-controle-anual" : undefined} className="bg-white border border-slate-200 rounded-lg p-5 overflow-x-auto">
           <h2 className="text-sm font-semibold text-slate-800 mb-1">Controle Anual de Vendas</h2>
           <p className="text-xs text-slate-400 mb-4">
             Valores mensais, acumulados e variação % em relação ao ano anterior
@@ -2030,6 +2038,7 @@ function AprovadasPorMesPage({ chamados, onEditar }) {
         </div>
       )}
 
+      {!embed && (
       <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-md px-3 py-2 max-w-md shadow-sm">
         <Search size={14} className="text-slate-400" />
         <input
@@ -2039,6 +2048,7 @@ function AprovadasPorMesPage({ chamados, onEditar }) {
           className="bg-transparent text-sm outline-none w-full placeholder:text-slate-400"
         />
       </div>
+      )}
 
       {/* Seletor de mês, e tabela detalhada só do mês escolhido */}
       {gruposPorMes.length === 0 && (
@@ -2050,7 +2060,7 @@ function AprovadasPorMesPage({ chamados, onEditar }) {
         (() => {
           const g = gruposPorMes.find((x) => x.chave === mesSelecionado) || gruposPorMes[0];
           return (
-            <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+            <div id={embed ? "pdf-mes-aprovado" : undefined} className="bg-white rounded-xl shadow-sm overflow-hidden">
               <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wide">
@@ -3066,19 +3076,44 @@ function ChamadosDashboard() {
     if (!elemento) return;
     setExportandoPdf(true);
     try {
-      const canvas = await html2canvas(elemento, { scale: 2, backgroundColor: "#f8fafc", useCORS: true });
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF("p", "mm", "a4");
-      const larguraPagina = pdf.internal.pageSize.getWidth();
-      const alturaPagina = pdf.internal.pageSize.getHeight();
       const margem = 10;
-      const larguraUtil = larguraPagina - margem * 2;
-      const escalaPxParaMm = larguraUtil / canvas.width;
-      const alturaPaginaEmPx = (alturaPagina - margem * 2) / escalaPxParaMm;
 
-      // Fatia o canvas em paginas A4 SEM cortar cards/graficos no meio: a quebra de pagina
-      // so cai entre blocos (cards soltos, ou cada card dentro de uma grade). Se um bloco
-      // sozinho for mais alto que a pagina, ai sim ele e cortado.
+      // Coloca um canvas no PDF em paginas A4 (retrato ou paisagem), sem cortar blocos no meio:
+      // a quebra so cai entre "blocos" (posicoes em px do canvas). Bloco maior que a pagina e cortado.
+      const adicionarCanvas = (canvas, blocos, paisagem, primeiraDoPdf) => {
+        const larguraPagina = paisagem ? 297 : 210;
+        const alturaPagina = paisagem ? 210 : 297;
+        const larguraUtil = larguraPagina - margem * 2;
+        const escalaPxParaMm = larguraUtil / canvas.width;
+        const alturaPaginaEmPx = (alturaPagina - margem * 2) / escalaPxParaMm;
+        let offsetY = 0;
+        let primeira = true;
+        while (offsetY < canvas.height - 1) {
+          const limite = offsetY + alturaPaginaEmPx;
+          let fim = Math.min(limite, canvas.height);
+          if (canvas.height > limite) {
+            const cortes = blocos.map((x) => x.b)
+              .filter((y) => y > offsetY + 40 && y <= limite && !blocos.some((o) => o.t + 2 < y && y < o.b - 2));
+            if (cortes.length) fim = Math.max(...cortes);
+          }
+          const alturaFatia = Math.max(1, Math.round(fim - offsetY));
+          const canvasFatia = document.createElement("canvas");
+          canvasFatia.width = canvas.width;
+          canvasFatia.height = alturaFatia;
+          canvasFatia.getContext("2d").drawImage(canvas, 0, Math.round(offsetY), canvas.width, alturaFatia, 0, 0, canvas.width, alturaFatia);
+          if (!(primeiraDoPdf && primeira)) pdf.addPage("a4", paisagem ? "l" : "p");
+          pdf.addImage(canvasFatia.toDataURL("image/png"), "PNG", margem, margem, larguraUtil, alturaFatia * escalaPxParaMm);
+          primeira = false;
+          offsetY = fim;
+          const prox = blocos.map((x) => x.t).filter((t) => t >= fim - 1).sort((x, y) => x - y)[0];
+          if (prox !== undefined && prox - fim < 80) offsetY = prox;
+        }
+      };
+
+      // 1) parte principal da Visao Geral (retrato)
+      const canvas = await html2canvas(elemento, { scale: 2, backgroundColor: "#f8fafc", useCORS: true });
       const esc = canvas.width / elemento.offsetWidth;
       const topoEl = elemento.getBoundingClientRect().top;
       const blocos = [];
@@ -3090,31 +3125,32 @@ function ChamadosDashboard() {
           if (r.height > 0) blocos.push({ t: (r.top - topoEl) * esc, b: (r.bottom - topoEl) * esc });
         });
       });
+      adicionarCanvas(canvas, blocos, false, true);
 
-      let offsetY = 0;
-      let pagina = 0;
-      while (offsetY < canvas.height - 1) {
-        const limite = offsetY + alturaPaginaEmPx;
-        let fim = Math.min(limite, canvas.height);
-        if (canvas.height > limite) {
-          const cortes = blocos.map((x) => x.b)
-            .filter((y) => y > offsetY + 40 && y <= limite && !blocos.some((o) => o.t + 2 < y && y < o.b - 2));
-          if (cortes.length) fim = Math.max(...cortes);
-        }
-        const alturaFatia = Math.max(1, Math.round(fim - offsetY));
-        const canvasFatia = document.createElement("canvas");
-        canvasFatia.width = canvas.width;
-        canvasFatia.height = alturaFatia;
-        const ctx = canvasFatia.getContext("2d");
-        ctx.drawImage(canvas, 0, Math.round(offsetY), canvas.width, alturaFatia, 0, 0, canvas.width, alturaFatia);
-        const imgData = canvasFatia.toDataURL("image/png");
-        if (pagina > 0) pdf.addPage();
-        pdf.addImage(imgData, "PNG", margem, margem, larguraUtil, alturaFatia * escalaPxParaMm);
-        offsetY = fim;
-        // pula o espaco em branco entre blocos para a proxima pagina comecar no proximo bloco
-        const prox = blocos.map((x) => x.t).filter((t) => t >= fim - 1).sort((x, y) => x - y)[0];
-        if (prox !== undefined && prox - fim < 80) offsetY = prox;
-        pagina++;
+      // 2) Controle Anual de Vendas e Propostas Aprovadas do mes: tabelas largas, em paginas
+      //    na horizontal, com a largura inteira da tabela.
+      for (const id of ["pdf-controle-anual", "pdf-mes-aprovado"]) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const largura = Math.ceil(Math.max(el.scrollWidth, ...Array.from(el.querySelectorAll("table")).map((t) => t.scrollWidth)) + 4);
+        const c = await html2canvas(el, {
+          scale: 2, backgroundColor: "#f8fafc", useCORS: true, width: largura, windowWidth: Math.max(largura + 80, 1200),
+          onclone: (docClone) => {
+            const e = docClone.getElementById(id);
+            if (!e) return;
+            e.style.width = largura + "px";
+            e.style.overflow = "visible";
+            e.querySelectorAll(".overflow-x-auto").forEach((x) => { x.style.overflow = "visible"; });
+          },
+        });
+        const topo = el.getBoundingClientRect().top;
+        const escC = c.width / largura;
+        const linhas = Array.from(el.querySelectorAll("tr")).map((tr) => {
+          const r = tr.getBoundingClientRect();
+          return { t: (r.top - topo) * escC, b: (r.bottom - topo) * escC };
+        });
+        if (linhas.length && linhas[0].t > 0) linhas.unshift({ t: 0, b: linhas[0].t });
+        adicionarCanvas(c, linhas, true, false);
       }
 
       pdf.save(`visao-geral-chamados-${new Date().toISOString().slice(0, 10)}.pdf`);
@@ -3744,6 +3780,7 @@ function ChamadosDashboard() {
           ) : ativo === "financeiro" ? (
             <ValoresMargemPage chamados={chamadosData} onEditar={(c) => { setChamadoEmEdicao(c); setModalAberto(true); }} />
           ) : (
+            <React.Fragment>
             <div id="visao-geral-export-area" className="space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <KpiCard compact label={`Valor Aprovado ${anoFocoAtual}`} value={<span className={mostrarValores ? "" : "inline-block overflow-hidden align-bottom"}><span className={`inline-block ${blurValor}`}>{formatMoeda(totalAprovadoAno.valor)}</span></span>} sub={`${totalAprovadoAno.quantidade} projeto(s) aprovados no ano`} accent="#0F8A6B" />
@@ -4012,6 +4049,10 @@ function ChamadosDashboard() {
             </div>
           </div>
             </div>
+            <div className="mt-4">
+              <AprovadasPorMesPage chamados={chamadosData} onEditar={(c) => { setChamadoEmEdicao(c); setModalAberto(true); }} embed />
+            </div>
+            </React.Fragment>
           )}
         </div>
       </main>
