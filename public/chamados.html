@@ -3700,11 +3700,14 @@ function ChamadosDashboard() {
             <ValoresMargemPage chamados={chamadosData} onEditar={(c) => { setChamadoEmEdicao(c); setModalAberto(true); }} />
           ) : (
             <div id="visao-geral-export-area" className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCard label="Total de Chamados" value={kpis.total} accent="#0F172A" />
-            <KpiCard label="Horas Totais" value={`${Math.round(kpis.totalHoras).toLocaleString("pt-BR")}h`} accent="#3A6EA5" />
-            <KpiCard label="Valor Total" value={<span className={mostrarValores ? "" : "inline-block overflow-hidden align-bottom"}><span className={`inline-block ${blurValor}`}>{formatMoeda(kpis.totalValor)}</span></span>} accent="#0F8A6B" />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <KpiCard label="Total de Chamados" value={kpis.total} sub="Propostas pendentes" accent="#0F172A" />
+            <KpiCard label="Horas Totais" value={`${Math.round(kpis.totalHoras).toLocaleString("pt-BR")}h`} sub="Propostas pendentes" accent="#3A6EA5" />
             <KpiCard label="Taxa de Conclusão" value={kpis.total ? `${Math.round(((kpis.concluidos + kpis.encerrados) / kpis.total) * 100)}%` : "—"} sub={`${kpis.concluidos + kpis.encerrados} de ${kpis.total}`} accent="#7C3AED" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <KpiCard label={`Valor Aprovado ${anoFocoAtual}`} value={<span className={mostrarValores ? "" : "inline-block overflow-hidden align-bottom"}><span className={`inline-block ${blurValor}`}>{formatMoeda(totalAprovadoAno.valor)}</span></span>} sub={`${totalAprovadoAno.quantidade} projeto(s) aprovados no ano`} accent="#0F8A6B" />
+            <KpiCard label="Valor em Aberto" value={<span className={mostrarValores ? "" : "inline-block overflow-hidden align-bottom"}><span className={`inline-block ${blurValor}`}>{formatMoeda(kpis.totalValor)}</span></span>} sub="Propostas pendentes (sem proposta ou enviadas)" accent="#E0A526" />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
