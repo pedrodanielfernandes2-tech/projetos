@@ -3330,7 +3330,8 @@ function ChamadosDashboard() {
 
   const kpis = useMemo(() => {
     const total = chamadosPendentes.length;
-    const totalHoras = chamadosPendentes.reduce((s, c) => s + Number(c.total_horas || 0), 0);
+    // Total Geral (h) = Dev + QA + Gerencial + Margem (ou ajuste manual): a mesma hora que gera o valor e a proposta
+    const totalHoras = chamadosPendentes.reduce((s, c) => s + Number(c.total_geral || c.total_horas || 0), 0);
     const totalValor = chamadosPendentes.reduce((s, c) => s + Number(c.valor_total_projeto || 0), 0);
     const concluidos = chamadosPendentes.filter((c) => c.status === "Concluido").length;
     const encerrados = chamadosPendentes.filter((c) => c.status === "Encerrado").length;
@@ -3441,6 +3442,18 @@ function ChamadosDashboard() {
     // soma dos valores exatos (o gráfico usa milhares arredondados, mas o total não pode)
     valor: aprovadosPorMes.reduce((s, m) => s + m.valorExato, 0),
   }), [aprovadosPorMes]);
+
+  // Horas dos projetos Aprovados no ano corrente (Total Geral (h)), mesma base do Panorama do Ano
+  const horasAprovadasAno = useMemo(() => {
+    let h = 0;
+    chamadosVisiveis.forEach((c) => {
+      if (c.proposta_status !== "Aprovado" || !c.data_aprovacao) return;
+      const data = parseDataLocal(c.data_aprovacao);
+      if (!data || data.getFullYear() !== anoFocoAtual) return;
+      h += Number(c.total_geral || c.total_horas || 0);
+    });
+    return h;
+  }, [chamadosVisiveis, anoFocoAtual]);
 
   // Comparativo Ano a Ano - projetos Aprovados por mês, últimos 3 anos (calculado direto
   // dos chamados reais, sem depender de nenhuma planilha mantida à parte)
@@ -3700,14 +3713,13 @@ function ChamadosDashboard() {
             <ValoresMargemPage chamados={chamadosData} onEditar={(c) => { setChamadoEmEdicao(c); setModalAberto(true); }} />
           ) : (
             <div id="visao-geral-export-area" className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <KpiCard label="Total de Chamados" value={kpis.total} sub="Propostas pendentes" accent="#0F172A" />
-            <KpiCard label="Horas Totais" value={`${Math.round(kpis.totalHoras).toLocaleString("pt-BR")}h`} sub="Propostas pendentes" accent="#3A6EA5" />
-            <KpiCard label="Taxa de Conclusão" value={kpis.total ? `${Math.round(((kpis.concluidos + kpis.encerrados) / kpis.total) * 100)}%` : "—"} sub={`${kpis.concluidos + kpis.encerrados} de ${kpis.total}`} accent="#7C3AED" />
-          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <KpiCard label={`Valor Aprovado ${anoFocoAtual}`} value={<span className={mostrarValores ? "" : "inline-block overflow-hidden align-bottom"}><span className={`inline-block ${blurValor}`}>{formatMoeda(totalAprovadoAno.valor)}</span></span>} sub={`${totalAprovadoAno.quantidade} projeto(s) aprovados no ano`} accent="#0F8A6B" />
             <KpiCard label="Valor em Aberto" value={<span className={mostrarValores ? "" : "inline-block overflow-hidden align-bottom"}><span className={`inline-block ${blurValor}`}>{formatMoeda(kpis.totalValor)}</span></span>} sub="Propostas pendentes (sem proposta ou enviadas)" accent="#E0A526" />
+            <KpiCard label={`Horas Aprovadas ${anoFocoAtual}`} value={`${Math.round(horasAprovadasAno).toLocaleString("pt-BR")}h`} sub="Total Geral (h) dos projetos aprovados no ano" accent="#0F8A6B" />
+            <KpiCard label="Horas em Aberto" value={`${Math.round(kpis.totalHoras).toLocaleString("pt-BR")}h`} sub="Total Geral (h) das propostas pendentes" accent="#E0A526" />
+            <KpiCard label="Total de Chamados" value={kpis.total} sub="Propostas pendentes" accent="#0F172A" />
+            <KpiCard label="Taxa de Conclusão" value={kpis.total ? `${Math.round(((kpis.concluidos + kpis.encerrados) / kpis.total) * 100)}%` : "—"} sub={`${kpis.concluidos + kpis.encerrados} de ${kpis.total} (propostas pendentes)`} accent="#7C3AED" />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
