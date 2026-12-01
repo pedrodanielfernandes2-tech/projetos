@@ -3162,7 +3162,8 @@ function ChamadosDashboard() {
         adicionarCanvas(c, linhas, true, false);
       }
 
-      pdf.save(`visao-geral-chamados-${new Date().toISOString().slice(0, 10)}.pdf`);
+      const hoje = new Date();
+      pdf.save(`Dashboard (${String(hoje.getMonth() + 1).padStart(2, "0")}-${hoje.getFullYear()}).pdf`);
     } catch (e) {
       alert("Não foi possível gerar o PDF: " + e.message);
     } finally {
