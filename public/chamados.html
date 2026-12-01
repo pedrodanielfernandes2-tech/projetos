@@ -3432,13 +3432,14 @@ function ChamadosDashboard() {
     let acumulado = 0;
     return mesesNomes.map((mes, i) => {
       acumulado += valores[i];
-      return { mes, quantidade: contagem[i], valor: Math.round(valores[i] / 1000), acumulado: Math.round(acumulado / 1000) };
+      return { mes, quantidade: contagem[i], valor: Math.round(valores[i] / 1000), valorExato: valores[i], acumulado: Math.round(acumulado / 1000) };
     });
   }, [chamadosVisiveis, anoFocoAtual]);
 
   const totalAprovadoAno = useMemo(() => ({
     quantidade: aprovadosPorMes.reduce((s, m) => s + m.quantidade, 0),
-    valorK: aprovadosPorMes.reduce((s, m) => s + m.valor, 0),
+    // soma dos valores exatos (o gráfico usa milhares arredondados, mas o total não pode)
+    valor: aprovadosPorMes.reduce((s, m) => s + m.valorExato, 0),
   }), [aprovadosPorMes]);
 
   // Comparativo Ano a Ano - projetos Aprovados por mês, últimos 3 anos (calculado direto
@@ -3734,7 +3735,7 @@ function ChamadosDashboard() {
           <div className="bg-white border border-slate-200 rounded-lg p-5">
             <h2 className="text-sm font-semibold text-slate-800" style={{fontFamily:"'Poppins', sans-serif"}}>📈 Panorama do Ano — Projetos Aprovados {anoFocoAtual}</h2>
             <p className="text-2xl font-bold text-slate-800 mb-3 mt-1" style={{fontFamily:"'Poppins', sans-serif"}}>
-              <span className={blurValor}>{formatMoeda(totalAprovadoAno.valorK * 1000)}</span> <span className="text-sm font-normal text-slate-500">· {totalAprovadoAno.quantidade} projeto(s) no ano</span>
+              <span className={blurValor}>{formatMoeda(totalAprovadoAno.valor)}</span> <span className="text-sm font-normal text-slate-500">· {totalAprovadoAno.quantidade} projeto(s) no ano</span>
             </p>
             <div className={blurValor}>
             <ResponsiveContainer width="100%" height={260}>
