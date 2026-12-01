@@ -3076,21 +3076,44 @@ function ChamadosDashboard() {
       const escalaPxParaMm = larguraUtil / canvas.width;
       const alturaPaginaEmPx = (alturaPagina - margem * 2) / escalaPxParaMm;
 
-      // Fatia o canvas inteiro (que pode ser bem alto) em pedacos do tamanho de uma
-      // pagina A4, adicionando cada pedaco como uma pagina nova do PDF.
+      // Fatia o canvas em paginas A4 SEM cortar cards/graficos no meio: a quebra de pagina
+      // so cai entre blocos (cards soltos, ou cada card dentro de uma grade). Se um bloco
+      // sozinho for mais alto que a pagina, ai sim ele e cortado.
+      const esc = canvas.width / elemento.offsetWidth;
+      const topoEl = elemento.getBoundingClientRect().top;
+      const blocos = [];
+      Array.from(elemento.children).forEach((ch) => {
+        const filhos = Array.from(ch.children);
+        const ehGrade = getComputedStyle(ch).display === "grid" && filhos.length > 1;
+        (ehGrade ? filhos : [ch]).forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.height > 0) blocos.push({ t: (r.top - topoEl) * esc, b: (r.bottom - topoEl) * esc });
+        });
+      });
+
       let offsetY = 0;
       let pagina = 0;
-      while (offsetY < canvas.height) {
-        const alturaFatia = Math.min(alturaPaginaEmPx, canvas.height - offsetY);
+      while (offsetY < canvas.height - 1) {
+        const limite = offsetY + alturaPaginaEmPx;
+        let fim = Math.min(limite, canvas.height);
+        if (canvas.height > limite) {
+          const cortes = blocos.map((x) => x.b)
+            .filter((y) => y > offsetY + 40 && y <= limite && !blocos.some((o) => o.t + 2 < y && y < o.b - 2));
+          if (cortes.length) fim = Math.max(...cortes);
+        }
+        const alturaFatia = Math.max(1, Math.round(fim - offsetY));
         const canvasFatia = document.createElement("canvas");
         canvasFatia.width = canvas.width;
         canvasFatia.height = alturaFatia;
         const ctx = canvasFatia.getContext("2d");
-        ctx.drawImage(canvas, 0, offsetY, canvas.width, alturaFatia, 0, 0, canvas.width, alturaFatia);
+        ctx.drawImage(canvas, 0, Math.round(offsetY), canvas.width, alturaFatia, 0, 0, canvas.width, alturaFatia);
         const imgData = canvasFatia.toDataURL("image/png");
         if (pagina > 0) pdf.addPage();
         pdf.addImage(imgData, "PNG", margem, margem, larguraUtil, alturaFatia * escalaPxParaMm);
-        offsetY += alturaFatia;
+        offsetY = fim;
+        // pula o espaco em branco entre blocos para a proxima pagina comecar no proximo bloco
+        const prox = blocos.map((x) => x.t).filter((t) => t >= fim - 1).sort((x, y) => x - y)[0];
+        if (prox !== undefined && prox - fim < 80) offsetY = prox;
         pagina++;
       }
 
